@@ -1,0 +1,19 @@
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "courier-client-navya"
+version = "0.1.0"
+description = "A resilient Python courier integration client"
+requires-python = ">=3.10"
+dependencies = [
+    "requests",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-dir]
+"" = "src"
