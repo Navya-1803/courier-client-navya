@@ -4,6 +4,10 @@ from typing import Any
 
 import requests
 
+from datetime import date
+
+from courier_client.models import Shipment, ShipmentRequest
+
 
 DEFAULT_BASE_URL = "https://api.fastship.example/v1"
 DEFAULT_TIMEOUT = (3.05, 10)
@@ -52,6 +56,51 @@ class FastShipClient:
                 "User-Agent": DEFAULT_USER_AGENT,
             }
         )
+
+    
+    def create_shipment(
+        self,
+        request: ShipmentRequest,
+        idempotency_key: str,
+    ) -> Shipment:
+        """
+        Create a shipment using the FastShip API.
+        """
+
+        payload = {
+            "order_id": request.order_id,
+            "consignee": request.consignee,
+            "phone": request.phone,
+            "pincode": request.pincode,
+            "weight_g": request.weight_g,
+            "cod_amount": format(request.cod_amount, ".2f"),
+        }
+
+        response = self.session.post(
+            f"{self.base_url}/shipments",
+            json=payload,
+            headers={
+                "Idempotency-Key": idempotency_key,
+            },
+            timeout=self.timeout,
+        )
+
+        response.raise_for_status()
+
+        if response.status_code != 201:
+            raise RuntimeError(
+                f"Expected HTTP 201, received {response.status_code}"
+            )
+
+        data = response.json()
+
+        shipment = Shipment(
+            awb=data["awb"],
+            status=data["status"],
+            eta=date.fromisoformat(data["eta"]),
+        )
+
+        return shipment
 
     @classmethod
     def from_env(cls) -> "FastShipClient":
