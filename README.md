@@ -1,35 +1,274 @@
+# Courier Client – FastShip Integration
 
-## M02 – Authenticated Session Client
+A Python client library for integrating a marketplace application with the FastShip courier partner API. The project focuses on building a reusable and reliable HTTP client with authentication, typed data models, shipment creation, tracking, updates, cancellation, retries, and error handling.
 
-Implemented the `FastShipClient` class.
+## Project Overview
 
-### Features
-- Reusable HTTP session using `requests.Session`.
-- Bearer-token authentication.
-- Default Accept and User-Agent headers.
-- Configurable connection and read timeouts.
-- Environment variable-based token configuration.
-- `FastShipClient.from_env()` factory method.
-- Masked authentication headers for safe inspection.
-- Session cleanup using `close()` and context manager support.
+The marketplace uses FastShip to manage parcel deliveries. This project develops a reusable Python package named `courier_client` so that different application modules can communicate with the courier API through a single client.
 
-### Configuration
+### Technology Stack
 
-Set the environment variable:
+- **Language:** Python 3.14
+- **HTTP Library:** Requests
+- **Data Models:** Python Dataclasses
+- **Date Handling:** datetime
+- **Package Structure:** src layout
+- **Version Control:** Git and GitHub
 
-```powershell
-$env:FASTSHIP_TOKEN = "your-token"
+## Project Structure
+
+```text
+courier-client-navya/
+│
+├── src/
+│   └── courier_client/
+│       ├── __init__.py
+│       ├── client.py
+│       └── models.py
+│
+├── .gitignore
+├── README.md
+├── pyproject.toml
+└── requirements-dev.txt
 ```
 
-### Usage
+Additional modules will be introduced as the project progresses.
+
+## FastShip API Contract
+
+**Base URL:**
+
+```text
+https://api.fastship.example/v1
+```
+
+All request and response bodies use JSON. Every API request requires Bearer token authentication.
+
+| Method | Endpoint | Purpose | Success |
+|---|---|---|---|
+| POST | `/shipments` | Create a shipment | 201 |
+| GET | `/shipments/{awb}` | Track a shipment | 200 |
+| GET | `/shipments` | List shipments | 200 |
+| PUT | `/shipments/{awb}/address` | Update delivery address | 200 |
+| DELETE | `/shipments/{awb}` | Cancel a shipment | 204 |
+
+**Note:** The FastShip URL is a placeholder provided for this project. It is not a live API endpoint.
+
+## Milestone Progress
+
+### M1 – Explore HTTP with Plain Requests
+
+**Objective:** Understand HTTP requests, response status codes, headers, JSON and timeouts using the public HTTPBin service.
+
+**Concepts covered:**
+- HTTP GET and POST methods.
+- HTTP response status codes.
+- Request and response headers.
+- Sending JSON request bodies.
+- Reading JSON responses.
+- Setting request timeouts.
+
+**Outcome:** Explored HTTP communication and learned to inspect response status codes, headers and response bodies.
+
+### M2 – Authenticated Session Client
+
+**Objective:** Implement a reusable `FastShipClient` with authentication and session management.
+
+**Implementation:**
+- Created the `FastShipClient` class.
+- Configured a reusable `requests.Session`.
+- Added default Authorization, Accept and User-Agent headers.
+- Implemented Bearer token authentication.
+- Read authentication tokens from the `FASTSHIP_TOKEN` environment variable.
+- Implemented `from_env()` for environment-based client initialization.
+- Configured default connect and read timeouts.
+- Added safe header masking to protect authentication tokens.
+- Implemented session cleanup and context manager support.
+
+**Outcome:** Created a reusable authenticated HTTP client with centralized configuration and secure token handling.
+
+### M3 – Create a Shipment
+
+**Objective:** Implement shipment creation using an HTTP POST request with a JSON payload and an idempotency key.
+
+**Implementation:**
+- Added the `ShipmentRequest` dataclass to represent shipment creation details.
+- Added the `Shipment` dataclass to represent the created shipment.
+- Implemented the `create_shipment()` method in `FastShipClient`.
+- Configured the POST request to `/shipments`.
+- Added the `Idempotency-Key` request header.
+- Serialized shipment details into a JSON payload.
+- Handled the expected HTTP 201 response.
+- Converted the JSON response into a typed `Shipment` object.
+- Parsed the ETA string into a Python `date` object.
+- Exported the new models through the package's `__init__.py`.
+
+**Sample Shipment Request:**
 
 ```python
-from courier_client import FastShipClient
+from decimal import Decimal
+from courier_client import FastShipClient, ShipmentRequest
 
 client = FastShipClient.from_env()
 
-print(client.session.headers["User-Agent"])
-print(client.get_safe_headers()["Authorization"])
+request = ShipmentRequest(
+    order_id="ORD-1001",
+    consignee="Asha",
+    phone="9876543210",
+    pincode="600001",
+    weight_g=750,
+    cod_amount=Decimal("499.00"),
+)
+
+# Create a shipment when a working API endpoint is available.
+# shipment = client.create_shipment(
+#     request,
+#     idempotency_key="ORD-1001-v1",
+# )
 
 client.close()
 ```
+
+**Expected API Request:**
+
+```http
+POST /v1/shipments
+Authorization: Bearer ********
+Idempotency-Key: ORD-1001-v1
+Content-Type: application/json
+```
+
+```json
+{
+  "order_id": "ORD-1001",
+  "consignee": "Asha",
+  "phone": "9876543210",
+  "pincode": "600001",
+  "weight_g": 750,
+  "cod_amount": "499.00"
+}
+```
+
+**Expected API Response (201):**
+
+```json
+{
+  "awb": "FS123456789",
+  "status": "CREATED",
+  "eta": "2026-11-26"
+}
+```
+
+**Expected Python Output:**
+
+```python
+Shipment(
+    awb="FS123456789",
+    status="CREATED",
+    eta=datetime.date(2026, 11, 26)
+)
+```
+
+## Installation and Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Navya-1803/courier-client-navya.git
+cd courier-client-navya
+```
+
+### 2. Create a Virtual Environment
+
+```bash
+python -m venv .venv
+```
+
+### 3. Activate the Virtual Environment
+
+**Windows PowerShell:**
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+### 4. Install the Project
+
+```bash
+pip install -e .
+```
+
+### 5. Configure Environment Variables
+
+Set the FastShip token in PowerShell:
+
+```powershell
+$env:FASTSHIP_TOKEN = "your-demo-token"
+```
+
+Optionally configure the base URL:
+
+```powershell
+$env:FASTSHIP_BASE_URL = "https://api.fastship.example/v1"
+```
+
+Never commit actual API tokens or other secrets to GitHub.
+
+## Git Branching and Commit Conventions
+
+Each milestone is developed in a separate feature branch.
+
+**Branch naming convention:**
+
+```text
+feature/m<number>-<slug>
+```
+
+**Example branches:**
+
+```text
+feature/m01-explore-http
+feature/m02-authenticated-client
+feature/m03-create-shipment
+```
+
+**Commit message convention:**
+
+```text
+feat(m03): implement shipment creation
+```
+
+Each milestone should have its own pull request, reviewed and merged into `main`.
+
+## Current Project Status
+
+| Milestone | Feature | Status |
+|---|---|---|
+| M1 | Explore HTTP with Requests | Completed |
+| M2 | Authenticated Session Client | Completed |
+| M3 | Create a Shipment | Implemented |
+| M4 | Track a Shipment | Pending |
+| M5 | Update and Cancel Shipment | Pending |
+| M6 | Exception Handling | Pending |
+| M7 | Retry Mechanism | Pending |
+| M8 | Pagination | Pending |
+| M9 | CLI and Logging | Pending |
+| M10 | Project Finalization | Pending |
+
+## Future Enhancements
+
+The upcoming milestones will extend the client with:
+
+- Shipment tracking and event parsing.
+- Address updates and shipment cancellation.
+- Custom exception handling.
+- Automatic retries with exponential backoff.
+- Paginated shipment listing.
+- Command-line interface.
+- Logging and final package improvements.
+
+---
+
+**Repository:** [courier-client-navya](https://github.com/Navya-1803/courier-client-navya)
+
+**Current milestone:** M3 – Create a Shipment
