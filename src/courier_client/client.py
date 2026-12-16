@@ -1,0 +1,103 @@
+
+import os
+from typing import Any
+
+import requests
+
+
+DEFAULT_BASE_URL = "https://api.fastship.example/v1"
+DEFAULT_TIMEOUT = (3.05, 10)
+DEFAULT_USER_AGENT = "courier-client/0.1.0"
+
+
+class FastShipClient:
+    """
+    HTTP client for communicating with the FastShip courier API.
+
+    Manages a reusable requests.Session, authentication headers,
+    and default timeout configuration.
+    """
+
+    def __init__(
+        self,
+        base_url: str = DEFAULT_BASE_URL,
+        token: str | None = None,
+        timeout: tuple[float, float] = DEFAULT_TIMEOUT,
+    ) -> None:
+        if not base_url.strip():
+            raise ValueError("Base URL cannot be empty.")
+
+        if not timeout or len(timeout) != 2:
+            raise ValueError("Timeout must contain connect and read values.")
+
+        if timeout[0] <= 0 or timeout[1] <= 0:
+            raise ValueError("Timeout values must be greater than zero.")
+
+        resolved_token = token or os.getenv("FASTSHIP_TOKEN")
+
+        if not resolved_token:
+            raise ValueError(
+                "API token is missing. Provide a token or set FASTSHIP_TOKEN."
+            )
+
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+
+        self.session = requests.Session()
+
+        self.session.headers.update(
+            {
+                "Authorization": f"Bearer {resolved_token}",
+                "Accept": "application/json",
+                "User-Agent": DEFAULT_USER_AGENT,
+            }
+        )
+
+    @classmethod
+    def from_env(cls) -> "FastShipClient":
+        """
+        Create a client using configuration from environment variables.
+        """
+        token = os.getenv("FASTSHIP_TOKEN")
+
+        if not token:
+            raise ValueError(
+                "FASTSHIP_TOKEN environment variable is not configured."
+            )
+
+        base_url = os.getenv("FASTSHIP_BASE_URL", DEFAULT_BASE_URL)
+
+        return cls(
+            base_url=base_url,
+            token=token,
+        )
+
+    def get_safe_headers(self) -> dict[str, Any]:
+        """
+        Return session headers with the authentication token masked.
+        """
+        headers = dict(self.session.headers)
+        headers["Authorization"] = "Bearer ********"
+
+        return headers
+
+    def close(self) -> None:
+        """Close the underlying HTTP session."""
+        self.session.close()
+
+    def __enter__(self) -> "FastShipClient":
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: Any,
+    ) -> None:
+        self.close()
+
+    def __repr__(self) -> str:
+        return (
+            f"FastShipClient(base_url={self.base_url!r}, "
+            f"timeout={self.timeout!r}, token='********')"
+        )
