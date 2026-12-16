@@ -12,6 +12,16 @@ dependencies = [
     "requests",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "responses",
+    "ruff",
+    "black",
+    "mypy",
+    "types-requests",
+]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

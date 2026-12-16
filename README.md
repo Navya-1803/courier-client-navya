@@ -1,37 +1,35 @@
 
-# Courier Partner Integration Client
+## M02 – Authenticated Session Client
 
-A reusable Python client library for integrating with
-the FastShip courier API.
+Implemented the `FastShipClient` class.
 
-## Project Overview
+### Features
+- Reusable HTTP session using `requests.Session`.
+- Bearer-token authentication.
+- Default Accept and User-Agent headers.
+- Configurable connection and read timeouts.
+- Environment variable-based token configuration.
+- `FastShipClient.from_env()` factory method.
+- Masked authentication headers for safe inspection.
+- Session cleanup using `close()` and context manager support.
 
-This project provides a reliable courier integration
-client for creating, tracking, updating and cancelling
-shipments.
+### Configuration
 
-## Technology Stack
+Set the environment variable:
 
-- Python
-- Requests
-- Pytest
-- Responses
-
-## Project Structure
-
-```text
-src/courier_client/
+```powershell
+$env:FASTSHIP_TOKEN = "your-token"
 ```
 
-## Milestones
+### Usage
 
-- [x] M1 - Explore HTTP with plain requests
-- [ ] M2 - Authenticated session client
-- [ ] M3 - Create a shipment
-- [ ] M4 - Track a shipment
-- [ ] M5 - Update and cancel
-- [ ] M6 - Status codes to exceptions
-- [ ] M7 - Timeouts and retries
-- [ ] M8 - Pagination iterator
-- [ ] M9 - CLI and logging
-- [ ] M10 - Tests without internet
+```python
+from courier_client import FastShipClient
+
+client = FastShipClient.from_env()
+
+print(client.session.headers["User-Agent"])
+print(client.get_safe_headers()["Authorization"])
+
+client.close()
+```
