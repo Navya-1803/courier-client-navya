@@ -205,6 +205,46 @@ Tracking(
 ```
 
 
+## M5 – Update and Cancel Shipments
+
+Implemented shipment address updates and shipment cancellation.
+
+### Features
+
+- Update a shipment's delivery address using HTTP PUT.
+- Cancel a shipment using HTTP DELETE.
+- Handle HTTP 204 responses with empty bodies.
+- Raise CancellationNotAllowed when cancellation is rejected with HTTP 409.
+
+### Update Address
+
+```python
+client.update_address(
+    "FS123456789",
+    "12 Anna Nagar, Chennai, 600040"
+)
+```
+
+### Cancel Shipment
+
+```python
+client.cancel("FS123456789")
+```
+
+Successful cancellation returns:
+
+```text
+True
+```
+
+If the shipment has already been picked up:
+
+```text
+CancellationNotAllowed: Shipment already picked up
+```
+
+
+
 ## Installation and Setup
 
 ### 1. Clone the Repository

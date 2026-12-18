@@ -7,7 +7,10 @@ import requests
 from datetime import date
 
 from courier_client.models import Shipment, ShipmentRequest, Tracking
-from courier_client.errors import ShipmentNotFound
+from courier_client.errors import (
+    ShipmentNotFound,
+    CancellationNotAllowed,
+)
 
 
 DEFAULT_BASE_URL = "https://api.fastship.example/v1"
@@ -134,6 +137,53 @@ class FastShipClient:
             status=data["status"],
             last_event=last_event,
         )
+
+
+    def update_address(self, awb: str, address: str) -> bool:
+        """
+        Update the delivery address of a shipment.
+        """
+
+        response = self.session.put(
+            f"{self.base_url}/shipments/{awb}/address",
+            json={"address": address},
+            timeout=self.timeout,
+        )
+
+        response.raise_for_status()
+
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"Expected HTTP 200, received {response.status_code}"
+            )
+
+        return True
+
+    
+    def cancel(self, awb: str) -> bool:
+        """
+        Cancel an existing shipment.
+        """
+
+        response = self.session.delete(
+            f"{self.base_url}/shipments/{awb}",
+            timeout=self.timeout,
+        )
+
+        if response.status_code == 409:
+            raise CancellationNotAllowed(
+                "Shipment already picked up"
+            )
+
+        response.raise_for_status()
+
+        if response.status_code != 204:
+            raise RuntimeError(
+                f"Expected HTTP 204, received {response.status_code}"
+            )
+
+        return True
+
 
     @classmethod
     def from_env(cls) -> "FastShipClient":
