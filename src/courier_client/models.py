@@ -19,3 +19,11 @@ class Shipment:
     awb: str
     status: str
     eta: date
+
+
+@dataclass
+class Tracking:
+    awb: str
+    status: str
+    last_event: str
+
