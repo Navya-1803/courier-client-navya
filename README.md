@@ -167,7 +167,43 @@ Shipment(
     status="CREATED",
     eta=datetime.date(2026, 11, 26)
 )
+
 ```
+
+
+## M4 – Track a Shipment
+
+Implemented shipment tracking using the FastShip GET endpoint.
+
+### Endpoint
+
+GET `/shipments/{awb}`
+
+### Features
+
+- Retrieves shipment tracking information using an AWB number.
+- Parses the JSON response.
+- Converts tracking information into a Tracking dataclass.
+- Extracts the latest tracking event.
+- Raises ShipmentNotFound when the API returns HTTP 404.
+
+### Example
+
+```python
+tracking = client.track("FS123456789")
+print(tracking)
+```
+
+Expected output:
+
+```text
+Tracking(
+    awb='FS123456789',
+    status='IN_TRANSIT',
+    last_event='Arrived at Bengaluru Hub'
+)
+```
+
 
 ## Installation and Setup
 
