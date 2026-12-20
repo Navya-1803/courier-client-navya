@@ -383,6 +383,47 @@ request_id=... method=GET path=/shipments/FS123456789
 status=200 duration_ms=125.40
 ```
 
+## M10 – Final Verification
+
+Completed manual verification of the Courier Partner Integration Client using the responses library.
+
+### Verification Coverage
+
+- Shipment creation and response parsing.
+- Shipment tracking and latest event extraction.
+- Address updates.
+- Shipment cancellation.
+- HTTP error status mapping.
+- Invalid JSON error handling.
+- Timeout and connection error handling.
+- Retry sequence: 503 → 503 → 200.
+- No retry on HTTP 404.
+- Safe POST retry rules.
+- Retry-After header handling.
+- Pagination across multiple pages.
+- Request logging and authentication token protection.
+
+### Verification Approach
+
+Used the Python responses library to mock HTTP responses without connecting to a real courier API.
+
+Sleep functions were injected into retry verification to avoid unnecessary waiting.
+
+### Project Status
+
+All ten milestones of Project 1 have been implemented:
+
+1. Explore HTTP with requests.
+2. Authenticated session client.
+3. Create shipment.
+4. Track shipment.
+5. Update and cancel shipment.
+6. Centralized error handling.
+7. Timeouts and retries.
+8. Pagination.
+9. Command-line tool and logging.
+10. Final verification.
+
 
 ## Installation and Setup
 
