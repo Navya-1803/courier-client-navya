@@ -205,6 +205,76 @@ Tracking(
 ```
 
 
+## M5 – Update and Cancel Shipments
+
+Implemented shipment address updates and shipment cancellation.
+
+### Features
+
+- Update a shipment's delivery address using HTTP PUT.
+- Cancel a shipment using HTTP DELETE.
+- Handle HTTP 204 responses with empty bodies.
+- Raise CancellationNotAllowed when cancellation is rejected with HTTP 409.
+
+### Update Address
+
+```python
+client.update_address(
+    "FS123456789",
+    "12 Anna Nagar, Chennai, 600040"
+)
+```
+
+### Cancel Shipment
+
+```python
+client.cancel("FS123456789")
+```
+
+Successful cancellation returns:
+
+```text
+True
+```
+
+If the shipment has already been picked up:
+
+```text
+CancellationNotAllowed: Shipment already picked up
+```
+
+## M6 – Centralized HTTP Error Handling
+
+Implemented centralized HTTP response handling using the `_request()` method.
+
+### Features
+
+- Centralized HTTP requests and response checking.
+- Custom exception hierarchy derived from CourierError.
+- HTTP status code mapping to meaningful exceptions.
+- Handles 400, 401, 403, 404, 409, 422, 429, 500, 502, 503 and 504.
+- Extracts validation field errors.
+- Reads Retry-After from HTTP 429 responses.
+- Converts connection and timeout failures into custom exceptions.
+- Safely handles invalid JSON in server error responses.
+
+### Exception Classes
+
+| HTTP outcome | Exception |
+|---|---|
+| 400 | BadRequest |
+| 401, 403 | AuthenticationError |
+| 404 | ShipmentNotFound |
+| 409 | ConflictError |
+| 422 | ValidationFailed |
+| 429 | RateLimited |
+| 500, 502, 503, 504 | ServerError |
+| Timeout | UpstreamTimeout |
+| Connection error | UpstreamUnavailable |
+
+All exceptions inherit from CourierError.
+
+
 ## Installation and Setup
 
 ### 1. Clone the Repository
