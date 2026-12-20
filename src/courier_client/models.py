@@ -26,3 +26,4 @@ class Tracking:
     awb: str
     status: str
     last_event: str
+
