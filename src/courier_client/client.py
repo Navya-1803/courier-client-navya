@@ -8,8 +8,17 @@ from datetime import date
 
 from courier_client.models import Shipment, ShipmentRequest, Tracking
 from courier_client.errors import (
+    BadRequest,
+    AuthenticationError,
+    CourierError,
     ShipmentNotFound,
+    ConflictError,
     CancellationNotAllowed,
+    ValidationFailed,
+    RateLimited,
+    ServerError,
+    UpstreamTimeout,
+    UpstreamUnavailable,
 )
 
 
@@ -66,10 +75,7 @@ class FastShipClient:
         self,
         request: ShipmentRequest,
         idempotency_key: str,
-    ) -> Shipment:
-        """
-        Create a shipment using the FastShip API.
-        """
+        ) -> Shipment:
 
         payload = {
             "order_id": request.order_id,
@@ -80,56 +86,47 @@ class FastShipClient:
             "cod_amount": format(request.cod_amount, ".2f"),
         }
 
-        response = self.session.post(
-            f"{self.base_url}/shipments",
+        response = self._request(
+            "POST",
+            "/shipments",
             json=payload,
-            headers={
-                "Idempotency-Key": idempotency_key,
-            },
-            timeout=self.timeout,
+            headers={"Idempotency-Key": idempotency_key},
         )
 
-        response.raise_for_status()
-
         if response.status_code != 201:
-            raise RuntimeError(
+            raise CourierError(
                 f"Expected HTTP 201, received {response.status_code}"
             )
 
         data = response.json()
 
-        shipment = Shipment(
+        return Shipment(
             awb=data["awb"],
             status=data["status"],
             eta=date.fromisoformat(data["eta"]),
         )
 
-        return shipment
-
 
 
     def track(self, awb: str) -> Tracking:
-        """
-        Retrieve tracking information for a shipment.
-        """
 
-        response = self.session.get(
-            f"{self.base_url}/shipments/{awb}",
-            timeout=self.timeout,
-        )
-
-        if response.status_code == 404:
-            raise ShipmentNotFound(f"AWB {awb} not found")
-
-        response.raise_for_status()
+        try:
+            response = self._request(
+                "GET",
+                f"/shipments/{awb}",
+            )
+        except ShipmentNotFound as error:
+            raise ShipmentNotFound(
+                f"AWB {awb} not found"
+            ) from error
 
         data = response.json()
 
-        events = data["events"]
-        latest_event = events[-1]
+        latest_event = data["events"][-1]
 
         last_event = (
-            f"{latest_event['note']} at {latest_event['location']}"
+            f"{latest_event['note']} at "
+            f"{latest_event['location']}"
         )
 
         return Tracking(
@@ -140,20 +137,15 @@ class FastShipClient:
 
 
     def update_address(self, awb: str, address: str) -> bool:
-        """
-        Update the delivery address of a shipment.
-        """
 
-        response = self.session.put(
-            f"{self.base_url}/shipments/{awb}/address",
+        response = self._request(
+            "PUT",
+            f"/shipments/{awb}/address",
             json={"address": address},
-            timeout=self.timeout,
         )
 
-        response.raise_for_status()
-
         if response.status_code != 200:
-            raise RuntimeError(
+            raise CourierError(
                 f"Expected HTTP 200, received {response.status_code}"
             )
 
@@ -161,28 +153,102 @@ class FastShipClient:
 
     
     def cancel(self, awb: str) -> bool:
-        """
-        Cancel an existing shipment.
-        """
 
-        response = self.session.delete(
-            f"{self.base_url}/shipments/{awb}",
-            timeout=self.timeout,
-        )
-
-        if response.status_code == 409:
-            raise CancellationNotAllowed(
-                "Shipment already picked up"
+        try:
+            response = self._request(
+                "DELETE",
+                f"/shipments/{awb}",
             )
 
-        response.raise_for_status()
+        except ConflictError as error:
+            raise CancellationNotAllowed(
+                str(error)
+            ) from error
 
         if response.status_code != 204:
-            raise RuntimeError(
+            raise CourierError(
                 f"Expected HTTP 204, received {response.status_code}"
             )
 
         return True
+
+
+    def _request(self, method: str, path: str, **kwargs):
+        """
+        Send an HTTP request and convert HTTP errors
+        into courier-specific exceptions.
+        """
+
+        try:
+            response = self.session.request(
+                method,
+                f"{self.base_url}{path}",
+                timeout=self.timeout,
+                **kwargs,
+            )
+
+        except requests.exceptions.Timeout as error:
+            raise UpstreamTimeout(
+                "Courier server request timed out"
+            ) from error
+
+        except requests.exceptions.ConnectionError as error:
+            raise UpstreamUnavailable(
+                "Courier server is unavailable"
+            ) from error
+
+        status = response.status_code
+
+        if status < 400:
+            return response
+
+        # Safely read the server's error response.
+        try:
+            error_data = response.json()
+        except (ValueError, requests.exceptions.JSONDecodeError):
+            error_data = {}
+
+        error_info = error_data.get("error", {})
+        message = error_info.get(
+            "message",
+            f"Courier API returned HTTP {status}"
+        )
+
+        if status == 400:
+            raise BadRequest(message)
+
+        if status in (401, 403):
+            raise AuthenticationError(message)
+
+        if status == 404:
+            raise ShipmentNotFound(message)
+
+        if status == 409:
+            raise ConflictError(message)
+
+        if status == 422:
+            raise ValidationFailed(
+                message,
+                field_errors=error_info.get("fields", {})
+            )
+
+        if status == 429:
+            retry_after = response.headers.get("Retry-After")
+
+            try:
+                retry_after = (
+                    float(retry_after) if retry_after is not None else None
+                )
+            except ValueError:
+                retry_after = None
+
+            raise RateLimited(message, retry_after)
+
+        if status in (500, 502, 503, 504):
+            raise ServerError(message)
+
+        raise CourierError(message)
+
 
 
     @classmethod

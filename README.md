@@ -243,6 +243,36 @@ If the shipment has already been picked up:
 CancellationNotAllowed: Shipment already picked up
 ```
 
+## M6 – Centralized HTTP Error Handling
+
+Implemented centralized HTTP response handling using the `_request()` method.
+
+### Features
+
+- Centralized HTTP requests and response checking.
+- Custom exception hierarchy derived from CourierError.
+- HTTP status code mapping to meaningful exceptions.
+- Handles 400, 401, 403, 404, 409, 422, 429, 500, 502, 503 and 504.
+- Extracts validation field errors.
+- Reads Retry-After from HTTP 429 responses.
+- Converts connection and timeout failures into custom exceptions.
+- Safely handles invalid JSON in server error responses.
+
+### Exception Classes
+
+| HTTP outcome | Exception |
+|---|---|
+| 400 | BadRequest |
+| 401, 403 | AuthenticationError |
+| 404 | ShipmentNotFound |
+| 409 | ConflictError |
+| 422 | ValidationFailed |
+| 429 | RateLimited |
+| 500, 502, 503, 504 | ServerError |
+| Timeout | UpstreamTimeout |
+| Connection error | UpstreamUnavailable |
+
+All exceptions inherit from CourierError.
 
 
 ## Installation and Setup
