@@ -1,20 +1,3 @@
-
-class CourierError(Exception):
-    """Base exception for all courier client errors."""
-
-
-class BadRequest(CourierError):
-    """Raised when the request is invalid."""
-
-
-class AuthenticationError(CourierError):
-    """Raised when authentication or authorization fails."""
-
-
-class ShipmentNotFound(CourierError):
-    """Raised when a shipment AWB does not exist."""
-
-
 class ConflictError(CourierError):
     """Raised when the request conflicts with shipment state."""
 
@@ -49,3 +32,5 @@ class UpstreamTimeout(CourierError):
 
 class UpstreamUnavailable(CourierError):
     """Raised when the courier server cannot be reached."""
+class CancellationNotAllowed(Exception):
+    """Raised when a shipment cannot be cancelled."""
