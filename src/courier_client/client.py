@@ -1,5 +1,9 @@
 
 import os
+import logging
+import time
+import uuid
+
 from datetime import date
 from typing import Any, Iterator
 
@@ -32,6 +36,8 @@ from courier_client.retry import execute_with_retry
 DEFAULT_BASE_URL = "https://api.fastship.example/v1"
 DEFAULT_TIMEOUT = (3.05, 10)
 DEFAULT_USER_AGENT = "courier-client/0.1.0"
+
+logger = logging.getLogger("courier_client")
 
 
 class FastShipClient:
@@ -102,18 +108,59 @@ class FastShipClient:
         path: str,
         **kwargs: Any,
     ) -> requests.Response:
-        """Send an HTTP request with retry and error handling."""
+        """
+        Send an HTTP request with retry, logging and error handling.
+        """
 
         method = method.upper()
+        request_id = str(uuid.uuid4())
+
         request_headers = kwargs.get("headers", {})
 
         def send_request():
-            return self.session.request(
-                method,
-                f"{self.base_url}{path}",
-                timeout=self.timeout,
-                **kwargs,
-            )
+            start_time = time.perf_counter()
+
+            try:
+                response = self.session.request(
+                    method,
+                    f"{self.base_url}{path}",
+                    timeout=self.timeout,
+                    **kwargs,
+                )
+
+                duration_ms = (
+                    time.perf_counter() - start_time
+                ) * 1000
+
+                logger.info(
+                    "request_id=%s method=%s path=%s "
+                    "status=%s duration_ms=%.2f",
+                    request_id,
+                    method,
+                    path,
+                    response.status_code,
+                    duration_ms,
+                )
+
+                return response
+
+            except requests.exceptions.RequestException as error:
+
+                duration_ms = (
+                    time.perf_counter() - start_time
+                ) * 1000
+
+                logger.warning(
+                    "request_id=%s method=%s path=%s "
+                    "status=NETWORK_ERROR duration_ms=%.2f error=%s",
+                    request_id,
+                    method,
+                    path,
+                    duration_ms,
+                    type(error).__name__,
+                )
+
+                raise
 
         try:
             response = execute_with_retry(
@@ -302,14 +349,12 @@ class FastShipClient:
         status: str | None = None,
         page_size: int = 100,
     ) -> Iterator[ShipmentSummary]:
-        """
-        Iterate through shipments page by page.
-
-        Stop when the API returns next_page as None.
-        """
+        """Iterate through shipments page by page."""
 
         if page_size <= 0:
-            raise ValueError("page_size must be greater than zero")
+            raise ValueError(
+                "page_size must be greater than zero"
+            )
 
         page = 1
 

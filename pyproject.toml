@@ -27,3 +27,6 @@ where = ["src"]
 
 [tool.setuptools.package-dir]
 "" = "src"
+
+[project.scripts]
+courier = "courier_client.cli:main"
