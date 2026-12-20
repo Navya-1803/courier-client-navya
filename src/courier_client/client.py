@@ -1,7 +1,7 @@
 
 import os
 from datetime import date
-from typing import Any
+from typing import Any, Iterator
 
 import requests
 
@@ -9,6 +9,7 @@ from courier_client.models import (
     Shipment,
     ShipmentRequest,
     Tracking,
+    ShipmentSummary,
 )
 
 from courier_client.errors import (
@@ -29,16 +30,12 @@ from courier_client.retry import execute_with_retry
 
 
 DEFAULT_BASE_URL = "https://api.fastship.example/v1"
-
 DEFAULT_TIMEOUT = (3.05, 10)
-
 DEFAULT_USER_AGENT = "courier-client/0.1.0"
 
 
 class FastShipClient:
-    """
-    Client for interacting with the FastShip courier API.
-    """
+    """Client for interacting with the FastShip courier API."""
 
     def __init__(
         self,
@@ -69,16 +66,11 @@ class FastShipClient:
 
     @classmethod
     def from_env(cls):
-        """
-        Create a client using environment configuration.
-        """
-
+        """Create a client using environment configuration."""
         return cls()
 
     def get_safe_headers(self) -> dict[str, str]:
-        """
-        Return headers with the authentication token masked.
-        """
+        """Return headers with authentication token masked."""
 
         headers = dict(self.session.headers)
 
@@ -89,7 +81,6 @@ class FastShipClient:
 
     def close(self):
         """Close the HTTP session."""
-
         self.session.close()
 
     def __enter__(self):
@@ -111,12 +102,9 @@ class FastShipClient:
         path: str,
         **kwargs: Any,
     ) -> requests.Response:
-        """
-        Send an HTTP request with retry and centralized error handling.
-        """
+        """Send an HTTP request with retry and error handling."""
 
         method = method.upper()
-
         request_headers = kwargs.get("headers", {})
 
         def send_request():
@@ -151,7 +139,6 @@ class FastShipClient:
 
         try:
             error_data = response.json()
-
         except ValueError:
             error_data = {}
 
@@ -210,9 +197,7 @@ class FastShipClient:
         request: ShipmentRequest,
         idempotency_key: str,
     ) -> Shipment:
-        """
-        Create a shipment using the FastShip API.
-        """
+        """Create a shipment using the FastShip API."""
 
         payload = {
             "order_id": request.order_id,
@@ -227,9 +212,7 @@ class FastShipClient:
             "POST",
             "/shipments",
             json=payload,
-            headers={
-                "Idempotency-Key": idempotency_key,
-            },
+            headers={"Idempotency-Key": idempotency_key},
         )
 
         if response.status_code != 201:
@@ -246,9 +229,7 @@ class FastShipClient:
         )
 
     def track(self, awb: str) -> Tracking:
-        """
-        Retrieve tracking information for a shipment.
-        """
+        """Retrieve tracking information for a shipment."""
 
         try:
             response = self._request(
@@ -262,7 +243,6 @@ class FastShipClient:
             ) from error
 
         data = response.json()
-
         latest_event = data["events"][-1]
 
         last_event = (
@@ -281,9 +261,7 @@ class FastShipClient:
         awb: str,
         address: str,
     ) -> bool:
-        """
-        Update the delivery address of a shipment.
-        """
+        """Update the delivery address of a shipment."""
 
         response = self._request(
             "PUT",
@@ -299,9 +277,7 @@ class FastShipClient:
         return True
 
     def cancel(self, awb: str) -> bool:
-        """
-        Cancel an existing shipment.
-        """
+        """Cancel an existing shipment."""
 
         try:
             response = self._request(
@@ -320,3 +296,45 @@ class FastShipClient:
             )
 
         return True
+
+    def iter_shipments(
+        self,
+        status: str | None = None,
+        page_size: int = 100,
+    ) -> Iterator[ShipmentSummary]:
+        """
+        Iterate through shipments page by page.
+
+        Stop when the API returns next_page as None.
+        """
+
+        if page_size <= 0:
+            raise ValueError("page_size must be greater than zero")
+
+        page = 1
+
+        while page is not None:
+
+            params = {
+                "page": page,
+                "page_size": page_size,
+            }
+
+            if status is not None:
+                params["status"] = status
+
+            response = self._request(
+                "GET",
+                "/shipments",
+                params=params,
+            )
+
+            data = response.json()
+
+            for item in data["items"]:
+                yield ShipmentSummary(
+                    awb=item["awb"],
+                    status=item["status"],
+                )
+
+            page = data.get("next_page")

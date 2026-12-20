@@ -27,3 +27,8 @@ class Tracking:
     status: str
     last_event: str
 
+
+@dataclass
+class ShipmentSummary:
+    awb: str
+    status: str

@@ -1,9 +1,11 @@
+
 from courier_client.client import FastShipClient
 
 from courier_client.models import (
     Shipment,
     ShipmentRequest,
     Tracking,
+    ShipmentSummary,
 )
 
 from courier_client.errors import (
@@ -25,6 +27,7 @@ __all__ = [
     "Shipment",
     "ShipmentRequest",
     "Tracking",
+    "ShipmentSummary",
     "CourierError",
     "BadRequest",
     "AuthenticationError",
