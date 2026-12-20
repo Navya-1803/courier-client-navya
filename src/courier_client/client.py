@@ -6,7 +6,8 @@ import requests
 
 from datetime import date
 
-from courier_client.models import Shipment, ShipmentRequest
+from courier_client.models import Shipment, ShipmentRequest, Tracking
+from courier_client.errors import ShipmentNotFound
 
 
 DEFAULT_BASE_URL = "https://api.fastship.example/v1"
@@ -101,6 +102,38 @@ class FastShipClient:
         )
 
         return shipment
+
+
+
+    def track(self, awb: str) -> Tracking:
+        """
+        Retrieve tracking information for a shipment.
+        """
+
+        response = self.session.get(
+            f"{self.base_url}/shipments/{awb}",
+            timeout=self.timeout,
+        )
+
+        if response.status_code == 404:
+            raise ShipmentNotFound(f"AWB {awb} not found")
+
+        response.raise_for_status()
+
+        data = response.json()
+
+        events = data["events"]
+        latest_event = events[-1]
+
+        last_event = (
+            f"{latest_event['note']} at {latest_event['location']}"
+        )
+
+        return Tracking(
+            awb=data["awb"],
+            status=data["status"],
+            last_event=last_event,
+        )
 
     @classmethod
     def from_env(cls) -> "FastShipClient":
