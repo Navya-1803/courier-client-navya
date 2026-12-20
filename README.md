@@ -275,6 +275,36 @@ Implemented centralized HTTP response handling using the `_request()` method.
 All exceptions inherit from CourierError.
 
 
+## M7 – Timeouts and Retries with Exponential Backoff
+
+Implemented automatic retry handling for temporary courier API failures.
+
+### Features
+
+- Maximum of 3 attempts per request.
+- Exponential backoff with 0.5 and 1.0 second base delays.
+- Random jitter of up to 20%.
+- Retries HTTP 429, 502, 503 and 504 responses.
+- Retries connection errors and request timeouts.
+- Respects the Retry-After response header.
+- GET, PUT and DELETE requests can be retried.
+- POST requests are retried only when an Idempotency-Key is provided.
+- Does not retry other 4xx responses.
+- Sleep function can be injected for faster manual verification.
+
+### Retry Example
+
+```text
+Attempt 1: GET /shipments/FS123456789 -> 503
+Waiting approximately 0.5 seconds
+
+Attempt 2: GET /shipments/FS123456789 -> 503
+Waiting approximately 1.0 seconds
+
+Attempt 3: GET /shipments/FS123456789 -> 200
+```
+
+
 ## Installation and Setup
 
 ### 1. Clone the Repository
