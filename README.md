@@ -338,6 +338,50 @@ FS2
 FS3
 ```
 
+## M9 – Command-Line Tool and Logging
+
+Implemented a command-line interface for the FastShip Courier Client using Python argparse.
+
+### CLI Commands
+
+**Track a shipment**
+
+```powershell
+courier track FS123456789
+```
+
+**Cancel a shipment**
+
+```powershell
+courier cancel FS123456789
+```
+
+**List shipments**
+
+```powershell
+courier list --status IN_TRANSIT
+```
+
+### Features
+
+- Implemented CLI using argparse.
+- Added track, cancel and list commands.
+- Reads authentication token from FASTSHIP_TOKEN.
+- Returns exit code 0 on success.
+- Returns exit code 1 on courier errors.
+- Returns exit code 2 for invalid command usage.
+- Added request logging with method, path, HTTP status,
+  duration in milliseconds and request ID.
+- Prevents authentication tokens and full phone numbers
+  from appearing in request logs.
+
+### Logging Example
+
+```text
+INFO courier_client:
+request_id=... method=GET path=/shipments/FS123456789
+status=200 duration_ms=125.40
+```
 
 
 ## Installation and Setup
